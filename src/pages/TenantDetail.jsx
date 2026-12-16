@@ -15,10 +15,11 @@ import { useData } from "../context/DataContext";
 export default function TenantDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { tenants, updateTenant, payments: allPayments, addPayment, updatePayment, removePayment } = useData()
+  const { tenants, updateTenant, payments: allPayments, addPayment, updatePayment, removePayment, loading } = useData()
   const tenant = tenants.find(t => t.id === id) || null
   const payments = allPayments.filter(p => p.tenant_id === id).sort((a, b) => b.month?.localeCompare(a.month))
   const [showPaymentForm, setShowPaymentForm] = useState(false);
+  const [showEditForm, setShowEditForm] = useState(false);
   const [editingPayment, setEditingPayment] = useState(null);
   const [formData, setFormData] = useState({
     month: "",
@@ -29,8 +30,16 @@ export default function TenantDetail() {
     remarks: "",
   });
 
+  // If context is still loading or tenant not found yet, fetch directly
   useEffect(() => {
-    if (formData.month && tenant && !editingPayment) {
+    if (!loading && !tenant) {
+      supabase.from('tenants').select('*').eq('id', id).single().then(({ data }) => {
+        if (data) updateTenant(data)
+      })
+    }
+  }, [loading, tenant, id])
+
+  useEffect(() => {
       const [year, month] = formData.month.split('-')
       const day = tenant.rent_day || 1
       const d = String(day).padStart(2, '0')
