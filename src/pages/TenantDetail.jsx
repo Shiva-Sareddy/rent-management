@@ -40,6 +40,7 @@ export default function TenantDetail() {
   }, [loading, tenant, id])
 
   useEffect(() => {
+    if (formData.month && tenant && !editingPayment) {
       const [year, month] = formData.month.split('-')
       const day = tenant.rent_day || 1
       const d = String(day).padStart(2, '0')
