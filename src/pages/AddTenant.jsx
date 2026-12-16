@@ -5,19 +5,13 @@ import { useNavigate } from "react-router-dom";
 import Layout from "../components/layout/Layout";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
-  faHome,
-  faUser,
-  faUsers,
-  faCheck,
-  faChevronRight,
-  faChevronLeft,
-  faUpload,
-  faMinus,
-  faPlus,
+  faHome, faUser, faUsers, faCheck, faChevronRight, faChevronLeft, faUpload, faMinus, faPlus,
 } from "@fortawesome/free-solid-svg-icons";
+import { useData } from "../context/DataContext";
 
 export default function AddTenant() {
   const navigate = useNavigate();
+  const { addTenant } = useData()
   const [currentStep, setCurrentStep] = useState(1);
   const [error, setError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -208,20 +202,17 @@ export default function AddTenant() {
       // Save to database
       const { data: insertData, error: insertError } = await supabase
         .from("tenants")
-        .insert([tenantData]);
-
-      console.log("Database insert response:", insertData);
-      console.log("Database insert error:", insertError);
+        .insert([tenantData])
+        .select()
+        .single();
 
       if (insertError) {
-        console.error("Database insert failed:", insertError);
         setError("Failed to save tenant. Please try again.");
         setIsSubmitting(false);
         return;
       }
 
-      console.log("Tenant saved successfully!");
-      cache.invalidate('tenants')
+      addTenant(insertData)
       navigate("/tenants");
     } catch (err) {
       console.error("Error submitting form:", err);

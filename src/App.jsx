@@ -8,6 +8,7 @@ import AddTenant from "./pages/AddTenant";
 import TenantDetail from "./pages/TenantDetail";
 import Notes from "./pages/Notes";
 import ProtectedRoute from "./components/layout/ProtectedRoute";
+import { DataProvider } from "./context/DataContext";
 
 function App() {
   const [session, setSession] = useState(null);
@@ -36,6 +37,7 @@ function App() {
     );
 
   return (
+    <DataProvider>
     <BrowserRouter>
       <Routes>
         <Route
@@ -85,6 +87,7 @@ function App() {
         <Route path="/" element={<Navigate to="/dashboard" />} />
       </Routes>
     </BrowserRouter>
+    </DataProvider>
   );
 }
 

@@ -4,6 +4,7 @@ import { cache } from '../services/dataCache'
 import { useNavigate } from 'react-router-dom'
 import Layout from '../components/layout/Layout'
 import { motion } from 'framer-motion'
+import { useData } from '../context/DataContext'
 
 const MONTHS = [
   { value: '01', label: 'January' }, { value: '02', label: 'February' },
@@ -43,44 +44,18 @@ const getDeadline = (tenant, year, month) => {
 }
 
 export default function Dashboard() {
-  const [tenants, setTenants] = useState([])
-  const [payments, setPayments] = useState([])
-  const [loading, setLoading] = useState(true)
+  const { tenants, payments, loading } = useData()
   const [userEmail, setUserEmail] = useState('')
   const [selectedMonth, setSelectedMonth] = useState(String(new Date().getMonth() + 1).padStart(2, '0'))
   const [selectedYear, setSelectedYear] = useState(String(currentYear))
   const navigate = useNavigate()
 
-  useEffect(() => { fetchData() }, [])
-
-  const fetchData = async () => {
-    const { data: { user } } = await supabase.auth.getUser()
-
-    const { data: profile } = await supabase.from('profiles').select('username').eq('id', user.id).single()
-    setUserEmail(profile?.username || user?.email?.split('@')[0] || 'there')
-
-    const cachedTenants = cache.get('tenants')
-    const cachedPayments = cache.get('payments')
-
-    if (cachedTenants && cachedPayments) {
-      setTenants(cachedTenants)
-      setPayments(cachedPayments)
-      setLoading(false)
-      return
-    }
-
-    const [{ data: t }, { data: p }] = await Promise.all([
-      supabase.from('tenants').select('*').eq('user_id', user.id),
-      supabase.from('rent_payments').select('*'),
-    ])
-    const tenantData = t || []
-    const paymentData = p || []
-    cache.set('tenants', tenantData)
-    cache.set('payments', paymentData)
-    setTenants(tenantData)
-    setPayments(paymentData)
-    setLoading(false)
-  }
+  useEffect(() => {
+    supabase.auth.getUser().then(async ({ data: { user } }) => {
+      const { data: profile } = await supabase.from('profiles').select('username').eq('id', user.id).single()
+      setUserEmail(profile?.username || user?.email?.split('@')[0] || 'there')
+    })
+  }, [])
 
   const data = useMemo(() => {
     const monthKey = `${selectedYear}-${selectedMonth}`

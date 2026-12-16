@@ -1,9 +1,10 @@
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import { supabase } from '../services/supabaseClient'
 import { cache } from '../services/dataCache'
 import { useNavigate } from 'react-router-dom'
 import Layout from '../components/layout/Layout'
 import { motion } from 'framer-motion'
+import { useData } from '../context/DataContext'
 
 const AVATAR_COLORS = [
   '#2563EB', '#0EA5E9', '#8B5CF6', '#059669',
@@ -31,30 +32,17 @@ const TrashIcon = () => (
 const FILTERS = ['All', 'Active', 'Inactive']
 
 export default function Tenants() {
-  const [tenants, setTenants] = useState([])
+  const { tenants, removeTenant } = useData()
   const [search, setSearch] = useState('')
   const [filter, setFilter] = useState('All')
   const [sortCol, setSortCol] = useState('full_name')
   const [sortDir, setSortDir] = useState('asc')
   const navigate = useNavigate()
 
-  useEffect(() => { fetchTenants() }, [])
-
-  const fetchTenants = async () => {
-    const cached = cache.get('tenants')
-    if (cached) { setTenants(cached); return }
-    const { data: { user } } = await supabase.auth.getUser()
-    const { data } = await supabase.from('tenants').select('*').eq('user_id', user.id)
-    const tenantData = data || []
-    cache.set('tenants', tenantData)
-    setTenants(tenantData)
-  }
-
   const handleDelete = async (id) => {
     if (confirm('Delete this tenant?')) {
       await supabase.from('tenants').delete().eq('id', id)
-      cache.invalidate('tenants', 'payments')
-      fetchTenants()
+      removeTenant(id)
     }
   }
 

@@ -10,15 +10,16 @@ import TenantForm from "../components/tenants/TenantForm";
 import { generatePaymentPDF } from "../utils/pdfGenerator";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faArrowLeft } from "@fortawesome/free-solid-svg-icons";
+import { useData } from "../context/DataContext";
 
 export default function TenantDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const [tenant, setTenant] = useState(null);
-  const [payments, setPayments] = useState([]);
+  const { tenants, updateTenant, payments: allPayments, addPayment, updatePayment, removePayment } = useData()
+  const tenant = tenants.find(t => t.id === id) || null
+  const payments = allPayments.filter(p => p.tenant_id === id).sort((a, b) => b.month?.localeCompare(a.month))
   const [showPaymentForm, setShowPaymentForm] = useState(false);
   const [editingPayment, setEditingPayment] = useState(null);
-  const [showEditForm, setShowEditForm] = useState(false);
   const [formData, setFormData] = useState({
     month: "",
     expected_date: "",
@@ -27,11 +28,6 @@ export default function TenantDetail() {
     payment_mode: "Cash",
     remarks: "",
   });
-
-  useEffect(() => {
-    fetchTenant();
-    fetchPayments();
-  }, [id]);
 
   useEffect(() => {
     if (formData.month && tenant && !editingPayment) {
@@ -48,29 +44,16 @@ export default function TenantDetail() {
   }, [formData.month, tenant])
 
   const fetchTenant = async () => {
-    const { data, error } = await supabase
-      .from("tenants")
-      .select("*")
-      .eq("id", id)
-      .single();
-
-    console.log("Fetched Tenant:", data);
-    console.log("Tenant Fetch Error:", error);
-
-    setTenant(data);
+    const { data } = await supabase.from("tenants").select("*").eq("id", id).single();
+    if (data) updateTenant(data);
   };
 
   const fetchPayments = async () => {
-    const { data, error } = await supabase
-      .from("rent_payments")
-      .select("*")
-      .eq("tenant_id", id)
-      .order("month", { ascending: false });
-
-    console.log("Fetched Payments:", data);
-    console.log("Fetch Error:", error);
-
-    setPayments(data || []);
+    const { data } = await supabase.from("rent_payments").select("*").eq("tenant_id", id).order("month", { ascending: false });
+    // Sync context payments for this tenant
+    if (data) {
+      data.forEach(p => updatePayment(p))
+    }
   };
 
   const handleAddPayment = async (e) => {
@@ -79,40 +62,20 @@ export default function TenantDetail() {
     console.log("Tenant ID:", id);
     console.log("Form Data:", formData);
 
-    const { data, error } = await supabase
-      .from("rent_payments")
-      .insert([
-        {
-          tenant_id: id,
-          month: `${formData.month}-01`,
-          expected_date: formData.expected_date,
-          paid_date: formData.paid_date || null,
-          amount: Number(formData.amount),
-          payment_mode: formData.payment_mode,
-          remarks: formData.remarks,
-        },
-      ])
-      .select();
+    const { data, error } = await supabase.from("rent_payments").insert([{
+        tenant_id: id,
+        month: `${formData.month}-01`,
+        expected_date: formData.expected_date,
+        paid_date: formData.paid_date || null,
+        amount: Number(formData.amount),
+        payment_mode: formData.payment_mode,
+        remarks: formData.remarks,
+      }]).select().single();
 
-    console.log("Insert Data:", data);
-    console.log("Insert Error:", error);
-
-    if (error) {
-      alert("Insert failed. Check console.");
-      return;
-    }
-
-    fetchPayments();
-    cache.invalidate('payments')
+    if (error) { alert("Insert failed. Check console."); return; }
+    addPayment(data);
     setShowPaymentForm(false);
-    setFormData({
-      month: "",
-      expected_date: "",
-      paid_date: "",
-      amount: "",
-      payment_mode: "Cash",
-      remarks: "",
-    });
+    setFormData({ month: "", expected_date: "", paid_date: "", amount: "", payment_mode: "Cash", remarks: "" });
   };
 
   const openEditPayment = (payment) => {
@@ -149,35 +112,20 @@ export default function TenantDetail() {
       return;
     }
 
-    const { error } = await supabase
-      .from("rent_payments")
-      .update({
+    const { error } = await supabase.from("rent_payments").update({
         month: `${formData.month}-01`,
         expected_date: formData.expected_date,
         paid_date: formData.paid_date || null,
         amount,
         payment_mode: formData.payment_mode,
         remarks: formData.remarks,
-      })
-      .eq("id", editingPayment.id);
+      }).eq("id", editingPayment.id);
 
-    if (error) {
-      alert("Update failed: " + error.message);
-      return;
-    }
-
-    fetchPayments();
-    cache.invalidate('payments')
+    if (error) { alert("Update failed: " + error.message); return; }
+    updatePayment({ ...editingPayment, month: `${formData.month}-01`, expected_date: formData.expected_date, paid_date: formData.paid_date || null, amount, payment_mode: formData.payment_mode, remarks: formData.remarks });
     setShowPaymentForm(false);
     setEditingPayment(null);
-    setFormData({
-      month: "",
-      expected_date: "",
-      paid_date: "",
-      amount: "",
-      payment_mode: "Cash",
-      remarks: "",
-    });
+    setFormData({ month: "", expected_date: "", paid_date: "", amount: "", payment_mode: "Cash", remarks: "" });
   };
 
   const handleDeletePayment = async (payment) => {
@@ -185,18 +133,9 @@ export default function TenantDetail() {
       return;
     }
 
-    const { error } = await supabase
-      .from("rent_payments")
-      .delete()
-      .eq("id", payment.id);
-
-    if (error) {
-      alert("Delete failed: " + error.message);
-      return;
-    }
-
-    fetchPayments();
-    cache.invalidate('payments')
+    const { error } = await supabase.from("rent_payments").delete().eq("id", payment.id);
+    if (error) { alert("Delete failed: " + error.message); return; }
+    removePayment(payment.id);
   };
 
   const handleUpdateTenant = async (updatedData) => {
@@ -219,13 +158,22 @@ export default function TenantDetail() {
       })
       .eq("id", id);
 
-    if (error) {
-      alert("Update failed: " + error.message);
-      return;
-    }
-
-    fetchTenant();
-    cache.invalidate('tenants')
+    if (error) { alert("Update failed: " + error.message); return; }
+    updateTenant({ ...tenant,
+      full_name: updatedData.full_name,
+      phone: updatedData.phone,
+      aadhar_number: updatedData.aadhar_number || null,
+      pan_number: updatedData.pan_number || null,
+      house_number: updatedData.house_number,
+      monthly_rent: Math.round(Number(updatedData.monthly_rent)),
+      advance_amount: Math.round(Number(updatedData.advance_amount)) || 0,
+      rent_day: updatedData.rent_day ? Math.round(Number(updatedData.rent_day)) : null,
+      agreement_start_date: updatedData.agreement_start_date || null,
+      rent_due_day: Math.round(Number(updatedData.rent_due_day)) || 0,
+      family_details: updatedData.family_details,
+      is_active: updatedData.is_active,
+      vacated_on: updatedData.vacated_on || null,
+    });
     setShowEditForm(false);
   };
 
