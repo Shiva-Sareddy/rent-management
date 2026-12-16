@@ -178,41 +178,57 @@ export default function Tenants() {
                       initial={{ opacity: 0, y: 8 }}
                       animate={{ opacity: 1, y: 0 }}
                       transition={{ delay: i * 0.04 }}
-                      className="border-b border-gray-100 dark:border-gray-700/60 last:border-0 hover:bg-indigo-50/50 dark:hover:bg-indigo-900/10 transition-colors group"
+                      className={`border-b border-gray-100 dark:border-gray-700/60 last:border-0 transition-colors group ${
+                        isActive
+                          ? 'hover:bg-indigo-50/50 dark:hover:bg-indigo-900/10'
+                          : 'bg-gray-50/60 dark:bg-gray-800/40'
+                      }`}
                     >
                       {/* Tenant name + avatar */}
                       <td className="px-5 py-4">
                         <div className="flex items-center gap-3">
                           <div
-                            className="w-9 h-9 rounded-full flex items-center justify-center text-white text-xs font-bold shrink-0 shadow-sm"
-                            style={{ backgroundColor: getColor(t.full_name) }}
+                            className={`w-9 h-9 rounded-full flex items-center justify-center text-xs font-bold shrink-0 shadow-sm ${
+                              isActive ? 'text-white' : 'bg-gray-300 dark:bg-gray-600 text-gray-500 dark:text-gray-400'
+                            }`}
+                            style={isActive ? { backgroundColor: getColor(t.full_name) } : {}}
                           >
                             {initials(t.full_name)}
                           </div>
                           <div>
-                            <p className="text-sm font-semibold text-gray-900 dark:text-gray-100 whitespace-nowrap">{t.full_name}</p>
+                            <p className={`text-sm font-semibold whitespace-nowrap ${
+                              isActive ? 'text-gray-900 dark:text-gray-100' : 'text-gray-400 dark:text-gray-500 line-through'
+                            }`}>{t.full_name}</p>
                             {t.email && <p className="text-xs text-gray-400 whitespace-nowrap">{t.email}</p>}
                           </div>
                         </div>
                       </td>
 
                       {/* Unit */}
-                      <td className="px-5 py-4 text-sm text-gray-600 dark:text-gray-400 whitespace-nowrap">
+                      <td className={`px-5 py-4 text-sm whitespace-nowrap ${
+                        isActive ? 'text-gray-600 dark:text-gray-400' : 'text-gray-400 dark:text-gray-600'
+                      }`}>
                         {t.house_number || '—'}
                       </td>
 
                       {/* Phone */}
-                      <td className="px-5 py-4 text-sm text-gray-600 dark:text-gray-400 whitespace-nowrap">
+                      <td className={`px-5 py-4 text-sm whitespace-nowrap ${
+                        isActive ? 'text-gray-600 dark:text-gray-400' : 'text-gray-400 dark:text-gray-600'
+                      }`}>
                         {t.phone || '—'}
                       </td>
 
                       {/* Rent */}
-                      <td className="px-5 py-4 text-sm font-semibold text-gray-800 dark:text-gray-200 whitespace-nowrap tabular-nums">
+                      <td className={`px-5 py-4 text-sm font-semibold whitespace-nowrap tabular-nums ${
+                        isActive ? 'text-gray-800 dark:text-gray-200' : 'text-gray-400 dark:text-gray-600'
+                      }`}>
                         {fmt(t.monthly_rent)}
                       </td>
 
                       {/* Due day */}
-                      <td className="px-5 py-4 text-sm text-gray-500 dark:text-gray-400 whitespace-nowrap">
+                      <td className={`px-5 py-4 text-sm whitespace-nowrap ${
+                        isActive ? 'text-gray-500 dark:text-gray-400' : 'text-gray-400 dark:text-gray-600'
+                      }`}>
                         {t.rent_due_day ? `${t.rent_due_day}${['st','nd','rd'][((t.rent_due_day+90)%100-10)%10-1]||'th'} of month` : '—'}
                       </td>
 
@@ -221,20 +237,20 @@ export default function Tenants() {
                         <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold whitespace-nowrap ${
                           isActive
                             ? 'bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-400'
-                            : 'bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-400'
+                            : 'bg-gray-100 dark:bg-gray-700 text-gray-400 dark:text-gray-500'
                         }`}>
                           <span className={`w-1.5 h-1.5 rounded-full ${isActive ? 'bg-green-500' : 'bg-gray-400'}`} />
                           {isActive ? 'Active' : 'Inactive'}
                         </span>
                       </td>
 
-                      {/* Actions */}
+                      {/* Actions — always full opacity and functional */}
                       <td className="px-5 py-4">
                         <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
                           <button
                             onClick={() => navigate(`/tenants/${t.id}`)}
                             className="p-1.5 rounded-md text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 hover:text-gray-700 dark:hover:text-gray-200 transition-colors"
-                            aria-label="View tenant"
+                            aria-label="Edit tenant"
                           >
                             <EditIcon />
                           </button>

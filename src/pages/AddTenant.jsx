@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { supabase } from "../services/supabaseClient";
 import { cache } from "../services/dataCache";
 import { useNavigate } from "react-router-dom";
@@ -25,8 +25,9 @@ export default function AddTenant() {
 
   useEffect(() => {
     supabase.auth.getUser().then(({ data: { user } }) => {
-      supabase.from('tenants').select('house_number').eq('user_id', user.id).neq('is_active', false)
-        .then(({ data }) => setTakenHouses((data || []).map(t => t.house_number.toLowerCase())))
+      supabase.from('tenants').select('house_number').eq('user_id', user.id)
+        .or('is_active.is.null,is_active.eq.true')
+        .then(({ data }) => setTakenHouses((data || []).map(t => t.house_number.trim().toLowerCase())))
     })
   }, [])
 
