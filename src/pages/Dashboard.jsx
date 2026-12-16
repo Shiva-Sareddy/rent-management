@@ -84,11 +84,22 @@ export default function Dashboard() {
 
   const data = useMemo(() => {
     const monthKey = `${selectedYear}-${selectedMonth}`
+    const monthStart = new Date(`${selectedYear}-${selectedMonth}-01`)
+
+    // A tenant is relevant for a month if:
+    // - they are currently active, OR
+    // - they were active during that month (vacated_on is after the month started)
+    const relevantTenants = tenants.filter(t => {
+      if (t.is_active !== false) return true
+      if (!t.vacated_on) return false
+      return new Date(t.vacated_on) >= monthStart
+    })
+
     const monthPayments = payments.filter(p => p.month?.startsWith(monthKey))
     const tenantIds = new Set(tenants.map(t => t.id))
 
-    const expectedRent = tenants.reduce((s, t) => s + parseFloat(t.monthly_rent || 0), 0)
-    const collected = monthPayments.filter(p => p.paid_date).reduce((s, p) => s + parseFloat(p.amount || 0), 0)
+    const expectedRent = relevantTenants.reduce((s, t) => s + parseFloat(t.monthly_rent || 0), 0)
+    const collected = monthPayments.filter(p => p.paid_date && relevantTenants.some(t => t.id === p.tenant_id)).reduce((s, p) => s + parseFloat(p.amount || 0), 0)
     const pending = expectedRent - collected
     const rate = expectedRent > 0 ? Math.round((collected / expectedRent) * 100) : 0
 
@@ -96,7 +107,7 @@ export default function Dashboard() {
     const pendingTenants = []
     const today = new Date()
 
-    tenants.forEach(tenant => {
+    relevantTenants.forEach(tenant => {
       const payment = monthPayments.find(p => p.tenant_id === tenant.id)
 
       if (payment?.paid_date) {
@@ -115,19 +126,21 @@ export default function Dashboard() {
       }
     })
 
-    // Last 6 months trend
+    // Last 6 months trend — only count payments from tenants relevant to each month
     const trend = []
     for (let i = 5; i >= 0; i--) {
       const d = new Date()
       d.setMonth(d.getMonth() - i)
       const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
-      const total = payments.filter(p => tenantIds.has(p.tenant_id) && p.month?.startsWith(key) && p.paid_date)
+      const tMonthStart = new Date(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`)
+      const tRelevant = new Set(tenants.filter(t => t.is_active !== false || (t.vacated_on && new Date(t.vacated_on) >= tMonthStart)).map(t => t.id))
+      const total = payments.filter(p => tRelevant.has(p.tenant_id) && p.month?.startsWith(key) && p.paid_date)
         .reduce((s, p) => s + parseFloat(p.amount || 0), 0)
       trend.push({ label: MONTHS[d.getMonth()].label.slice(0, 3), amount: total, isCurrent: i === 0 })
     }
     const maxTrend = Math.max(...trend.map(t => t.amount), 1)
 
-    return { expectedRent, collected, pending, rate, paidTenants, pendingTenants, trend, maxTrend }
+    return { expectedRent, collected, pending, rate, paidTenants, pendingTenants, trend, maxTrend, relevantTenants }
   }, [tenants, payments, selectedMonth, selectedYear])
 
   const monthLabel = `${MONTHS.find(m => m.value === selectedMonth)?.label} ${selectedYear}`
@@ -172,7 +185,7 @@ export default function Dashboard() {
         <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
           {[
             {
-              label: 'Total Tenants', value: tenants.length,
+              label: 'Total Tenants', value: data.relevantTenants.length,
               sub: `${data.paidTenants.length} paid this month`,
               circles: [
                 { size: 110, pos: 'top-[-30px] right-[-30px]', color: 'bg-indigo-400' },
@@ -287,7 +300,7 @@ export default function Dashboard() {
                 Paid tenants
               </div>
               <span className="font-semibold text-green-600">
-                {tenants.length > 0 ? `${Math.round((data.paidTenants.length / tenants.length) * 100)}%` : '0%'}
+                {data.relevantTenants.length > 0 ? `${Math.round((data.paidTenants.length / data.relevantTenants.length) * 100)}%` : '0%'}
               </span>
             </div>
           </motion.div>
