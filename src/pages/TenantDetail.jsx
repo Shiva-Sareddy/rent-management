@@ -214,6 +214,8 @@ export default function TenantDetail() {
         agreement_start_date: updatedData.agreement_start_date || null,
         rent_due_day: Math.round(Number(updatedData.rent_due_day)) || 0,
         family_details: updatedData.family_details,
+        is_active: updatedData.is_active,
+        vacated_on: updatedData.vacated_on || null,
       })
       .eq("id", id);
 
@@ -308,8 +310,8 @@ export default function TenantDetail() {
               <p className="text-indigo-200 text-xs mt-0.5">{tenant.house_number}</p>
             </div>
             <span className="relative z-10 mt-3 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/20 text-white text-xs font-semibold">
-              <span className="w-1.5 h-1.5 rounded-full bg-green-400" />
-              Active Tenant
+              <span className={`w-1.5 h-1.5 rounded-full ${tenant.is_active !== false ? 'bg-green-400' : 'bg-red-400'}`} />
+              {tenant.is_active !== false ? 'Active Tenant' : 'Inactive'}
             </span>
           </div>
 
@@ -324,6 +326,8 @@ export default function TenantDetail() {
                 { label: 'Rent Day',      value: tenant.rent_day ? `${tenant.rent_day}th of every month` : '—' },
                 { label: 'Grace Period',   value: tenant.rent_due_day ? `${tenant.rent_due_day} days` : '—' },
                 { label: 'Agreement Date', value: tenant.agreement_start_date ? new Date(tenant.agreement_start_date).toLocaleDateString('en-IN') : '—' },
+                { label: 'Status',         value: tenant.is_active !== false ? 'Active' : 'Inactive' },
+                tenant.vacated_on && { label: 'Vacated On', value: new Date(tenant.vacated_on).toLocaleDateString('en-IN') },
                 { label: 'Aadhar No.',     value: tenant.aadhar_number || '—' },
                 { label: 'PAN No.',        value: tenant.pan_number || '—' },
                 tenant.aadhar_file_url && { label: 'Aadhar File', value: <a href={tenant.aadhar_file_url} target="_blank" rel="noopener noreferrer" className="text-indigo-600 dark:text-indigo-400 underline">View File</a> },

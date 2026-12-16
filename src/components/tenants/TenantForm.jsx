@@ -2,12 +2,16 @@ import { useState } from "react";
 import Button from "../ui/Button";
 
 export default function TenantForm({ tenant, onSubmit, onCancel }) {
+  const todayStr = () => new Date().toISOString().slice(0, 10)
+
   const [formData, setFormData] = useState(
     tenant
       ? {
           ...tenant,
           rent_day: tenant.rent_day || "",
           agreement_start_date: tenant.agreement_start_date ? tenant.agreement_start_date.slice(0, 10) : "",
+          is_active: tenant.is_active !== false,
+          vacated_on: tenant.vacated_on ? tenant.vacated_on.slice(0, 10) : "",
         }
       : {
           full_name: "",
@@ -21,16 +25,20 @@ export default function TenantForm({ tenant, onSubmit, onCancel }) {
           rent_day: "",
           agreement_start_date: "",
           rent_due_day: "",
+          is_active: true,
+          vacated_on: "",
         },
   );
 
   const handleSubmit = (e) => {
-    e.preventDefault();
+    e.preventDefault()
     onSubmit({
       ...formData,
       rent_day: formData.rent_day ? Math.round(Number(formData.rent_day)) : null,
-    });
-  };
+      is_active: formData.is_active,
+      vacated_on: !formData.is_active ? (formData.vacated_on || todayStr()) : null,
+    })
+  }
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
@@ -182,6 +190,33 @@ export default function TenantForm({ tenant, onSubmit, onCancel }) {
           }
         />
       </div>
+      {/* Active / Inactive toggle */}
+      <div className="border border-gray-200 dark:border-gray-600 rounded-xl p-4">
+        <div className="flex items-center justify-between">
+          <div>
+            <p className="text-sm font-semibold text-gray-700 dark:text-gray-300">Tenant Status</p>
+            <p className="text-xs text-gray-400 mt-0.5">{formData.is_active ? 'Currently occupying the house' : 'Vacated — house is free to reassign'}</p>
+          </div>
+          <button type="button"
+            onClick={() => setFormData(f => ({ ...f, is_active: !f.is_active, vacated_on: !f.is_active ? '' : f.vacated_on }))}
+            className={`relative w-12 h-6 rounded-full transition-colors duration-200 focus:outline-none ${
+              formData.is_active ? 'bg-green-500' : 'bg-gray-300 dark:bg-gray-600'
+            }`}>
+            <span className={`absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full shadow transition-transform duration-200 ${
+              formData.is_active ? 'translate-x-6' : 'translate-x-0'
+            }`} />
+          </button>
+        </div>
+        {!formData.is_active && (
+          <div className="mt-3">
+            <label className="block text-xs font-semibold text-gray-600 dark:text-gray-400 mb-1.5">Vacated On <span className="text-red-400">*</span></label>
+            <input type="date" className="input-field"
+              value={formData.vacated_on}
+              onChange={e => setFormData(f => ({ ...f, vacated_on: e.target.value }))} />
+          </div>
+        )}
+      </div>
+
       <div className="flex flex-col sm:flex-row gap-3 pt-4">
         <Button type="submit" className="w-full sm:w-auto">
           Save

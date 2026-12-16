@@ -21,6 +21,14 @@ export default function AddTenant() {
   const [currentStep, setCurrentStep] = useState(1);
   const [error, setError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [takenHouses, setTakenHouses] = useState([])
+
+  useEffect(() => {
+    supabase.auth.getUser().then(({ data: { user } }) => {
+      supabase.from('tenants').select('house_number').eq('user_id', user.id).neq('is_active', false)
+        .then(({ data }) => setTakenHouses((data || []).map(t => t.house_number.toLowerCase())))
+    })
+  }, [])
 
   const [formData, setFormData] = useState({
     house_number: "",
@@ -60,6 +68,10 @@ export default function AddTenant() {
     if (step === 1) {
       if (!formData.house_number.trim()) {
         setError("Please enter house number");
+        return false;
+      }
+      if (takenHouses.includes(formData.house_number.trim().toLowerCase())) {
+        setError(`House ${formData.house_number} is already occupied by an active tenant. Mark them inactive first.`);
         return false;
       }
       if (!formData.monthly_rent.trim()) {
